@@ -17,43 +17,40 @@ class PipelineSingleton {
     }
 }
 
-self.addEventListener('message', async (event) => {
-    const audioData = event.data;
+self.addEventListener('message', async event => {
+    const { audio, sampling_rate } = event.data;
 
-    if (!audioData || !audioData.audio) {
+    if (!audio) {
         self.postMessage({
             status: 'error',
-            message: 'No audio data received.',
+            message: 'No audio data received.'
         });
         return;
     }
 
     try {
-        // Get the pipeline instance
-        const transcriber = await PipelineSingleton.getInstance((progress) => {
-            self.postMessage(progress);
+        const transcriber = await PipelineSingleton.getInstance(modelState => {
+            self.postMessage(modelState);
         });
-
-        const { audio, sampling_rate } = audioData;
+        
         // Ensure Float32Array
         const pcm = audio instanceof Float32Array ? audio : new Float32Array(audio);
 
-        // Transcribe the audio
         const output = await transcriber(pcm, {
             sampling_rate,
             chunk_length_s: 30,
-            stride_length_s: 5,
+            stride_length_s: 5
         });
 
-        // Send the transcription result back to the main thread
         self.postMessage({
             status: 'complete',
-            output: output,
+            transcript: output.text.trim()
         });
     } catch (error) {
+        console.error('Transcription error:', error);
         self.postMessage({
             status: 'error',
-            message: error.message,
+            message: error.message
         });
     }
 });
